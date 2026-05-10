@@ -1,0 +1,54 @@
+experiment:
+  name: trend_pullback_7203_daily
+  symbol: "TSE:7203"
+  data_path: "data/raw/7203_daily.csv"
+  start_date: "1984-01-04"
+  end_date: "2026-05-08"
+  output_dir: "reports"
+
+strategy:
+  trade_direction: "long"  # long, short, both
+  slope_modes:
+    - A_OFF
+    - B_DIRECTION_ONLY
+    - C_ATR_010
+    - D_ATR_020
+    - E_ATR_030
+
+  ema_fast: 20
+  ema_mid: 50
+  ema_slow: 200
+  rsi_period: 14
+  atr_period: 14
+  adx_period: 14
+  volume_ma_period: 20
+
+  adx_min: 20.0
+  rsi_long_rebound: 45.0
+  rsi_long_ceiling: 65.0
+  rsi_short_rebound: 55.0
+  rsi_short_floor: 35.0
+  pullback_atr_band: 0.30
+  volume_min_ratio: 1.00
+  overheat_atr_distance: 2.50
+  min_score: 7
+
+  ema200_slope_lookback: 20
+  stop_mode: "atr"  # atr, swing
+  stop_atr_mult: 2.0
+  swing_lookback: 10
+  include_current_bar_in_swing: true
+  rr: 2.0
+
+backtest:
+  initial_capital: 1000000.0
+  commission_rate: 0.001
+  slippage: 1.0
+  tick_size: 1.0
+  order_size_pct: 1.0
+  allow_fractional_shares: true
+  lot_size: 1
+  pyramiding: 0
+  trailing_stop: false
+  trailing_atr_mult: 2.0
+  same_bar_exit_priority: "stop_first"  # stop_first, target_first

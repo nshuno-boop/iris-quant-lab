@@ -1,0 +1,186 @@
+# iris-quant-lab
+
+`iris-quant-lab` is a Python research foundation for porting a TradingView/Pine Script Trend Pullback strategy into a reproducible local backtesting and comparison workflow.
+
+It is for short-term to swing-trading research only. It does not place orders, connect to brokers, or run automated live trading.
+
+## Current Scope
+
+- Research and backtesting only
+- No real order execution
+- No broker API connection
+- No automated live trading
+- CSV-based OHLCV input
+- TradingView trade-history comparison
+
+## Implemented
+
+- Indicator calculation
+  - EMA
+  - RSI
+  - ATR
+  - ADX / +DI / -DI
+  - Volume moving average
+- Research signal generation for the Trend Pullback strategy
+- Single-symbol, single-position backtesting
+- A to E EMA200 slope-filter comparison
+- Metrics calculation
+- CSV and Markdown report output
+- TradingView trade-history CSV vs Python `trades.csv` diff reports
+
+## Setup
+
+Windows PowerShell example:
+
+```powershell
+cd C:\path\to\iris-quant-lab
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
+
+If `pytest` is missing, install the development dependencies:
+
+```powershell
+python -m pip install -e ".[dev]"
+```
+
+## Tests
+
+```powershell
+python -m compileall iris_lab tests
+python -m pytest
+```
+
+## Run The Backtest Experiment
+
+Place daily OHLCV data at:
+
+```text
+data/raw/7203_daily.csv
+```
+
+Then run:
+
+```powershell
+python -m iris_lab.experiment --config configs/trend_pullback_7203_daily.yaml
+```
+
+Generated experiment outputs are written under `reports/` and are ignored by Git.
+
+## TradingView Trade Diff
+
+This should be used before broad A to E comparison. First match the A_OFF 12 trades one by one.
+
+TradingView trade-history CSV:
+
+```text
+data/raw/tradingview_7203_A_OFF_trades.csv
+```
+
+Python backtest trades CSV:
+
+```text
+reports/trend_pullback_7203_daily_A_OFF_trades.csv
+```
+
+Run the diff:
+
+```powershell
+python -m iris_lab.compare_trades --config configs/compare_7203_trades.yaml
+```
+
+Outputs:
+
+```text
+reports/trade_diff_7203.md
+reports/trade_diff_7203.csv
+```
+
+The comparison checks:
+
+- trade number
+- direction
+- entry_date
+- exit_date
+- entry_price
+- exit_price
+- quantity
+- pnl
+- exit_reason
+
+TradingView column names can differ between Japanese and English UI. Adjust `tradingview.column_map` in `configs/compare_7203_trades.yaml` to match the exported CSV.
+
+## Data Format
+
+The OHLCV CSV should contain at least:
+
+```csv
+date,open,high,low,close,volume
+1984-01-04,100,105,99,103,1234567
+```
+
+Column names are treated case-insensitively. `Date`, `Datetime`, and `Time` are accepted for the date column.
+
+Real market data under `data/raw/*.csv` is intentionally ignored by Git.
+
+## Pine Script References
+
+Pine files live under `pine/`.
+
+Only TradingView-confirmed Pine code should be committed. Broken, partially copied, or template-mixed Pine scripts should not be committed.
+
+Currently saved:
+
+- hardcoded A_OFF
+- hardcoded B_DIRECTION_ONLY
+- hardcoded C_ATR_010
+- hardcoded D_ATR_020
+- hardcoded E_ATR_030
+
+Generic canonical strategy/indicator files should be added later after TradingView compile checks.
+
+## Common Causes Of TradingView Drift
+
+Python and TradingView results can differ because of:
+
+- Fill price
+- `process_orders_on_close` behavior
+- Same-bar SL/TP priority
+- Commission calculation
+- Slippage interpretation
+- Share quantity rounding
+- Adjusted vs unadjusted prices
+- Indicator warm-up and initialization
+- ADX/ATR smoothing method
+- RSI state management
+- Differences between TradingView data and local CSV data
+
+## Overfitting Warning
+
+The A to E slope-filter comparison is a research aid, not proof of robustness. Avoid choosing a variant only because it wins on one symbol and one period. Validate across symbols, regimes, and out-of-sample periods before considering paper trading.
+
+## Roadmap
+
+1. Match the 7203 daily A_OFF 12 trades against TradingView
+2. Reproduce the Pine logic more exactly
+3. Expand to multi-symbol validation
+4. Add regime-based validation
+5. Add paper-trading simulation after the research layer is stable
+6. Consider Live Bot architecture only after sufficient validation
+
+Live trading is explicitly out of scope for the current project.
+
+## Safety
+
+Do not commit:
+
+- `.env`
+- API keys
+- broker credentials
+- account information
+- raw market data files
+- generated report files
+
+Use `.env.example` only as a future placeholder for paper/live integrations.

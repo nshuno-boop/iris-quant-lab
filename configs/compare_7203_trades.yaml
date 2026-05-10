@@ -1,0 +1,43 @@
+comparison:
+  name: trade_diff_7203
+  output_dir: reports
+
+tradingview:
+  trades_path: data/raw/tradingview_7203_A_OFF_trades.csv
+  column_map:
+    trade_number: "Trade #"
+    direction: "Type"
+    entry_date: "Entry Time"
+    exit_date: "Exit Time"
+    entry_price: "Entry Price"
+    exit_price: "Exit Price"
+    quantity: "Contracts"
+    pnl: "Profit"
+    exit_reason: "Exit Name"
+  metrics:
+    total_pnl: 9947.01
+    profit_factor: 1.035
+    max_drawdown: 219280.39
+    total_trades: 12
+
+python:
+  trades_path: reports/trend_pullback_7203_daily_A_OFF_trades.csv
+  summary_path: reports/trend_pullback_7203_daily_summary.csv
+  summary_filter:
+    slope_mode: A_OFF
+  column_map:
+    trade_number: ""
+    direction: direction
+    entry_date: entry_date
+    exit_date: exit_date
+    entry_price: entry_price
+    exit_price: exit_price
+    quantity: quantity
+    pnl: net_pnl
+    exit_reason: exit_reason
+
+tolerances:
+  price_tolerance: 1.0
+  pnl_tolerance: 100.0
+  date_tolerance_days: 0
+  quantity_tolerance: 0.000001
