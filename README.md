@@ -141,6 +141,62 @@ Currently saved:
 
 Generic canonical strategy/indicator files should be added later after TradingView compile checks.
 
+## Pine / Python Logic Parity
+
+The Python strategy implementation prioritizes parity with the verified hardcoded Pine strategy variants under `pine/hardcoded_patterns/`. The goal is not parameter optimization or performance improvement; it is to make entry/exit differences explainable at the condition level.
+
+Key mapping:
+
+| Pine concept | Python config / output |
+| --- | --- |
+| `emaFastLen`, `emaMidLen`, `emaSlowLen` | `ema_fast_len`, `ema_mid_len`, `ema_slow_len` |
+| `diLen`, `adxSmoothing`, `adxMin` | `di_len`, `adx_smoothing`, `adx_min` |
+| `rsiResetLong`, `rsiTriggerLong` | `rsi_reset_long`, `rsi_trigger_long` |
+| `rsiResetShort`, `rsiTriggerShort` | `rsi_reset_short`, `rsi_trigger_short` |
+| `pullbackAtrDist` | `pullback_atr_dist` |
+| `volMaLen` | `vol_ma_len` |
+| `atrLen`, `atrMaLen`, `atrMaxRatio` | `atr_len`, `atr_ma_len`, `atr_max_ratio` |
+| `atrStopMult`, `swingLen` | `atr_stop_mult`, `swing_len` |
+| `rrTarget`, `minRr`, `syminfo.mintick` | `rr_target`, `min_rr`, `mintick` |
+| `minTotalScore` | `min_total_score` |
+| `slopeLookback`, `slopeAtrLen` | `slope_lookback`, `slope_atr_len` |
+
+Important Pine-parity details now mirrored in Python:
+
+- Trend does not require `ema50 > ema200`; it uses `close > emaSlow`, `emaFast > emaMid`, and `adx >= adxMin`.
+- DI direction is kept for debug output but is not an entry requirement.
+- RSI bounce uses stateful pullback tracking instead of a one-bar threshold check.
+- Pullback checks both EMA20 and EMA50 proximity.
+- ATR overheating uses `atr / sma(atr, atrMaLen) <= atrMaxRatio`.
+- Entry scores use the Pine weighted score formula.
+- A_OFF disables the EMA200 slope filter; B to E only change slope-filter mode/threshold.
+
+## Debug Columns In `signals.csv`
+
+The experiment output `reports/*_signals.csv` includes condition-level columns for TradingView comparison:
+
+- Trend: `majorTrendLong`, `majorTrendShort`, `emaStackLong`, `emaStackShort`, `adxOk`
+- RSI: `rsiPulledBackLong`, `rsiPulledBackShort`, `rsiBounceLong`, `rsiBounceShort`
+- Pullback: `nearFast`, `nearMid`, `pullbackLong`, `pullbackShort`
+- Filters: `volumeOk`, `atrOk`
+- Risk/reward: `rrOkLong`, `rrOkShort`, `longRisk`, `shortRisk`, `longRr`, `shortRr`
+- Slope: `ema200SlopeRaw`, `ema200SlopePct`, `ema200SlopeAtr`, `ema200SlopeLongOk`, `ema200SlopeShortOk`
+- Scores: `trendScoreLong`, `trendScoreShort`, `momentumScoreLong`, `momentumScoreShort`, `volumeScore`, `volatilityScore`, `riskRewardScoreLong`, `riskRewardScoreShort`, `totalScoreLong`, `totalScoreShort`
+- Signals: `longSignal`, `shortSignal`
+
+When Python and TradingView entry dates differ, compare these columns on the surrounding bars first. The first column that differs usually points to the remaining parity gap.
+
+## A_OFF 12-Trade Check
+
+Recommended sequence:
+
+1. Place local OHLCV data at `data/raw/7203_daily.csv`.
+2. Run `python -m iris_lab.experiment --config configs/trend_pullback_7203_daily.yaml`.
+3. Export TradingView A_OFF trade history to `data/raw/tradingview_7203_A_OFF_trades.csv`.
+4. Run `python -m iris_lab.compare_trades --config configs/compare_7203_trades.yaml`.
+5. If entry dates differ, inspect `reports/trend_pullback_7203_daily_A_OFF_signals.csv`.
+6. If entries match but exits differ, inspect same-bar SL/TP priority, slippage, commission, and share sizing.
+
 ## Common Causes Of TradingView Drift
 
 Python and TradingView results can differ because of:

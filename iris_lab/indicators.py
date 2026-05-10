@@ -53,9 +53,17 @@ def adx(
     low: pd.Series,
     close: pd.Series,
     length: int = 14,
+    smoothing: int | None = None,
 ) -> pd.DataFrame:
-    """Return ADX, +DI, and -DI using Wilder smoothing."""
+    """Return ADX, +DI, and -DI using Wilder smoothing.
+
+    Pine's `ta.dmi(diLen, adxSmoothing)` separates the DI length from the ADX
+    smoothing length. When smoothing is omitted, use the DI length for backward
+    compatibility.
+    """
     _validate_length(length, "ADX")
+    smoothing = length if smoothing is None else smoothing
+    _validate_length(smoothing, "ADX smoothing")
     high = high.astype(float)
     low = low.astype(float)
 
@@ -69,7 +77,7 @@ def adx(
     plus_di = 100 * rma(plus_dm, length) / atr_values.replace(0, pd.NA)
     minus_di = 100 * rma(minus_dm, length) / atr_values.replace(0, pd.NA)
     dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, pd.NA)
-    adx_values = rma(dx, length)
+    adx_values = rma(dx, smoothing)
 
     return pd.DataFrame(
         {
@@ -94,27 +102,48 @@ def add_indicators(df: pd.DataFrame, settings: dict) -> pd.DataFrame:
         raise ValueError(f"OHLCV columns are missing: {sorted(missing)}")
 
     out = df.copy()
-    out["ema20"] = ema(out["close"], int(settings.get("ema_fast", 20)))
-    out["ema50"] = ema(out["close"], int(settings.get("ema_mid", 50)))
-    out["ema200"] = ema(out["close"], int(settings.get("ema_slow", 200)))
-    out["rsi"] = rsi(out["close"], int(settings.get("rsi_period", 14)))
+    ema_fast_len = int(_setting(settings, "ema_fast_len", "ema_fast", default=20))
+    ema_mid_len = int(_setting(settings, "ema_mid_len", "ema_mid", default=50))
+    ema_slow_len = int(_setting(settings, "ema_slow_len", "ema_slow", default=200))
+    rsi_len = int(_setting(settings, "rsi_len", "rsi_period", default=14))
+    atr_len = int(_setting(settings, "atr_len", "atr_period", default=14))
+    di_len = int(_setting(settings, "di_len", "adx_period", default=14))
+    adx_smoothing = int(_setting(settings, "adx_smoothing", "adx_period", default=14))
+    vol_ma_len = int(_setting(settings, "vol_ma_len", "volume_ma_period", default=20))
+    atr_ma_len = int(_setting(settings, "atr_ma_len", default=50))
+    slope_atr_len = int(_setting(settings, "slope_atr_len", default=14))
+
+    out["ema20"] = ema(out["close"], ema_fast_len)
+    out["ema50"] = ema(out["close"], ema_mid_len)
+    out["ema200"] = ema(out["close"], ema_slow_len)
+    out["rsi"] = rsi(out["close"], rsi_len)
     out["atr"] = atr(
         out["high"],
         out["low"],
         out["close"],
-        int(settings.get("atr_period", 14)),
+        atr_len,
     )
+    out["atr_ma"] = out["atr"].rolling(atr_ma_len, min_periods=atr_ma_len).mean()
+    out["slope_atr"] = atr(out["high"], out["low"], out["close"], slope_atr_len)
     adx_frame = adx(
         out["high"],
         out["low"],
         out["close"],
-        int(settings.get("adx_period", 14)),
+        di_len,
+        adx_smoothing,
     )
     out = out.join(adx_frame)
-    out["volume_ma"] = volume_ma(out["volume"], int(settings.get("volume_ma_period", 20)))
+    out["volume_ma"] = volume_ma(out["volume"], vol_ma_len)
     return out
 
 
 def _validate_length(length: int, name: str) -> None:
     if length <= 0:
         raise ValueError(f"{name} length must be positive, got {length}")
+
+
+def _setting(settings: dict, *keys: str, default: object) -> object:
+    for key in keys:
+        if key in settings:
+            return settings[key]
+    return default
