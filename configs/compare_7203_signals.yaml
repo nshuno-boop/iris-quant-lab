@@ -1,0 +1,79 @@
+comparison:
+  name: signal_diff_7203
+  output_dir: reports
+  max_markdown_rows: 50
+
+tradingview:
+  signals_path: data/raw/tradingview_7203_A_OFF_signals.csv
+  column_map:
+    date: date
+
+python:
+  signals_path: reports/trend_pullback_7203_daily_A_OFF_signals.csv
+  column_map:
+    date: date
+
+tolerances:
+  numeric_tolerance: 0.000001
+  per_column:
+    close: 0.001
+    ema20: 0.001
+    ema50: 0.001
+    ema200: 0.001
+    rsi: 0.0001
+    atr: 0.0001
+    atr_ma: 0.0001
+    adx: 0.0001
+    plus_di: 0.0001
+    minus_di: 0.0001
+    ema200SlopeRaw: 0.0001
+    ema200SlopePct: 0.0001
+    ema200SlopeAtr: 0.0001
+    totalScoreLong: 0.0001
+    totalScoreShort: 0.0001
+
+columns:
+  - close
+  - ema20
+  - ema50
+  - ema200
+  - rsi
+  - atr
+  - atr_ma
+  - adx
+  - plus_di
+  - minus_di
+  - majorTrendLong
+  - majorTrendShort
+  - emaStackLong
+  - emaStackShort
+  - adxOk
+  - rsiPulledBackLong
+  - rsiPulledBackShort
+  - rsiBounceLong
+  - rsiBounceShort
+  - nearFast
+  - nearMid
+  - pullbackLong
+  - pullbackShort
+  - volumeOk
+  - atrOk
+  - rrOkLong
+  - rrOkShort
+  - ema200SlopeRaw
+  - ema200SlopePct
+  - ema200SlopeAtr
+  - ema200SlopeLongOk
+  - ema200SlopeShortOk
+  - trendScoreLong
+  - trendScoreShort
+  - momentumScoreLong
+  - momentumScoreShort
+  - volumeScore
+  - volatilityScore
+  - riskRewardScoreLong
+  - riskRewardScoreShort
+  - totalScoreLong
+  - totalScoreShort
+  - longSignal
+  - shortSignal

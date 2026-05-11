@@ -11,15 +11,6 @@ from iris_lab.report import write_reports
 from iris_lab.strategy_trend_pullback import available_slope_modes, generate_signals
 
 
-TRADINGVIEW_REFERENCE = {
-    "Total P&L": "+9,947.01 JPY",
-    "Max DD": "219,280.39 JPY",
-    "Total trades": "12",
-    "Win rate": "41.67%",
-    "Profit factor": "1.035",
-}
-
-
 def run_experiment(config_path: str | Path) -> dict[str, Path]:
     config_path = Path(config_path)
     config = load_config(config_path)
@@ -63,7 +54,7 @@ def run_experiment(config_path: str | Path) -> dict[str, Path]:
         rows=rows,
         output_dir=output_dir,
         experiment_name=experiment_name,
-        target_comparison=TRADINGVIEW_REFERENCE,
+        target_comparison=_reference_metrics_for_report(config.get("reference_metrics")),
     )
 
 
@@ -205,6 +196,21 @@ def main() -> None:
 def _resolve_path(root: Path, value: str | Path) -> Path:
     path = Path(value)
     return path if path.is_absolute() else root / path
+
+
+def _reference_metrics_for_report(reference: dict | None) -> dict | None:
+    if not reference:
+        return None
+    labels = {
+        "source": "Source",
+        "period": "Period",
+        "total_pnl": "Total P&L",
+        "max_drawdown": "Max DD",
+        "total_trades": "Total trades",
+        "win_rate": "Win rate",
+        "profit_factor": "Profit factor",
+    }
+    return {labels.get(key, key): value for key, value in reference.items()}
 
 
 if __name__ == "__main__":

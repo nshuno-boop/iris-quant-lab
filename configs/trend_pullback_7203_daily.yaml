@@ -15,30 +15,41 @@ strategy:
     - D_ATR_020
     - E_ATR_030
 
-  ema_fast: 20
-  ema_mid: 50
-  ema_slow: 200
-  rsi_period: 14
-  atr_period: 14
-  adx_period: 14
-  volume_ma_period: 20
+  use_major_trend: true
+  use_ema_stack: true
+  use_adx: true
+  use_rsi: true
+  use_pullback: true
+  use_volume: true
+  use_atr_filter: true
+
+  ema_fast_len: 20
+  ema_mid_len: 50
+  ema_slow_len: 200
+  di_len: 14
+  adx_smoothing: 14
+  rsi_len: 14
+  atr_len: 14
+  vol_ma_len: 20
+  atr_ma_len: 50
 
   adx_min: 20.0
-  rsi_long_rebound: 45.0
-  rsi_long_ceiling: 65.0
-  rsi_short_rebound: 55.0
-  rsi_short_floor: 35.0
-  pullback_atr_band: 0.30
-  volume_min_ratio: 1.00
-  overheat_atr_distance: 2.50
-  min_score: 7
+  rsi_reset_long: 45.0
+  rsi_trigger_long: 50.0
+  rsi_reset_short: 55.0
+  rsi_trigger_short: 50.0
+  pullback_atr_dist: 0.8
+  atr_max_ratio: 1.8
 
-  ema200_slope_lookback: 20
+  slope_lookback: 20
+  slope_atr_len: 14
   stop_mode: "atr"  # atr, swing
-  stop_atr_mult: 2.0
-  swing_lookback: 10
-  include_current_bar_in_swing: true
-  rr: 2.0
+  atr_stop_mult: 1.5
+  swing_len: 10
+  rr_target: 2.0
+  min_rr: 1.5
+  min_total_score: 70
+  mintick: 1.0
 
 backtest:
   initial_capital: 1000000.0
@@ -50,5 +61,14 @@ backtest:
   lot_size: 1
   pyramiding: 0
   trailing_stop: false
-  trailing_atr_mult: 2.0
+  trailing_atr_mult: 1.2
   same_bar_exit_priority: "stop_first"  # stop_first, target_first
+
+reference_metrics:
+  source: "TradingView Strategy Tester, TSE:7203 daily, A-E hardcoded variants"
+  period: "1984-01-04 to 2026-05-08"
+  total_pnl: 9947.01
+  max_drawdown: 219280.39
+  total_trades: 12
+  win_rate: 41.67
+  profit_factor: 1.035

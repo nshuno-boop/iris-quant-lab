@@ -8,4 +8,5 @@ __all__ = [
     "experiment",
     "report",
     "compare_trades",
+    "compare_signals",
 ]

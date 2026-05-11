@@ -69,6 +69,29 @@ python -m iris_lab.experiment --config configs/trend_pullback_7203_daily.yaml
 
 Generated experiment outputs are written under `reports/` and are ignored by Git.
 
+## Download 7203 Daily Data
+
+For a local smoke test, install the optional data dependency and download Yahoo Finance data through `yfinance`:
+
+```powershell
+python -m pip install -e ".[data]"
+python scripts/download_ohlcv.py --symbol 7203.T --start-date 1984-01-04 --end-date 2026-05-08 --output-path data/raw/7203_daily.csv --source yfinance
+```
+
+The downloader saves:
+
+```text
+data/raw/7203_daily.csv
+```
+
+Format:
+
+```csv
+date,open,high,low,close,volume
+```
+
+The current script uses `auto_adjust=False` for yfinance and saves OHLC `Close`, not `Adj Close`. Yahoo Finance data can still differ from TradingView due to exchange data source, corporate-action handling, available history, and adjustment conventions. Raw CSV files under `data/raw/` are local-only and ignored by Git.
+
 ## TradingView Trade Diff
 
 This should be used before broad A to E comparison. First match the A_OFF 12 trades one by one.
@@ -112,6 +135,51 @@ The comparison checks:
 
 TradingView column names can differ between Japanese and English UI. Adjust `tradingview.column_map` in `configs/compare_7203_trades.yaml` to match the exported CSV.
 
+## TradingView Signals Diff
+
+Use this when TradingView debug values can be exported from the Pine strategy or a companion indicator. It compares TradingView debug columns with Python `signals.csv` by normalized date.
+
+TradingView debug CSV:
+
+```text
+data/raw/tradingview_7203_A_OFF_signals.csv
+```
+
+Python signals CSV:
+
+```text
+reports/trend_pullback_7203_daily_A_OFF_signals.csv
+```
+
+Run:
+
+```powershell
+python -m iris_lab.compare_signals --config configs/compare_7203_signals.yaml
+```
+
+Outputs:
+
+```text
+reports/signal_diff_7203.md
+reports/signal_diff_7203.csv
+```
+
+The report includes input files, compared columns, tolerances, per-column mismatch counts, the first mismatching date/column, samples, warnings, and suggested next checks.
+
+Recommended review order:
+
+1. close / OHLCV
+2. ema20 / ema50 / ema200
+3. rsi / atr / adx
+4. majorTrendLong / emaStackLong / adxOk
+5. rsiPulledBackLong / rsiBounceLong
+6. nearFast / nearMid / pullbackLong
+7. volumeOk / atrOk / rrOkLong
+8. totalScoreLong
+9. longSignal
+
+Boolean values are normalized across common representations such as `true`, `TRUE`, `1`, `false`, `0`, `真`, and `偽`. Missing columns produce warnings rather than hard failures.
+
 ## Data Format
 
 The OHLCV CSV should contain at least:
@@ -140,6 +208,73 @@ Currently saved:
 - hardcoded E_ATR_030
 
 Generic canonical strategy/indicator files should be added later after TradingView compile checks.
+
+## Indicator Parity Notes
+
+Indicator functions expose Pine-oriented names:
+
+- `pine_rma`
+- `pine_rsi`
+- `pine_atr`
+- `pine_dmi`
+
+`pine_rma` uses an SMA seed followed by Wilder smoothing to better match TradingView `ta.rma`. `pine_rsi`, `pine_atr`, and `pine_dmi` build on that behavior. This is closer than a raw pandas `ewm`, but exact TradingView parity still needs exported debug values from TradingView because warm-up behavior and platform data can differ.
+
+## Pine / Python Logic Parity
+
+The Python strategy implementation prioritizes parity with the verified hardcoded Pine strategy variants under `pine/hardcoded_patterns/`. The goal is not parameter optimization or performance improvement; it is to make entry/exit differences explainable at the condition level.
+
+Key mapping:
+
+| Pine concept | Python config / output |
+| --- | --- |
+| `emaFastLen`, `emaMidLen`, `emaSlowLen` | `ema_fast_len`, `ema_mid_len`, `ema_slow_len` |
+| `diLen`, `adxSmoothing`, `adxMin` | `di_len`, `adx_smoothing`, `adx_min` |
+| `rsiResetLong`, `rsiTriggerLong` | `rsi_reset_long`, `rsi_trigger_long` |
+| `rsiResetShort`, `rsiTriggerShort` | `rsi_reset_short`, `rsi_trigger_short` |
+| `pullbackAtrDist` | `pullback_atr_dist` |
+| `volMaLen` | `vol_ma_len` |
+| `atrLen`, `atrMaLen`, `atrMaxRatio` | `atr_len`, `atr_ma_len`, `atr_max_ratio` |
+| `atrStopMult`, `swingLen` | `atr_stop_mult`, `swing_len` |
+| `rrTarget`, `minRr`, `syminfo.mintick` | `rr_target`, `min_rr`, `mintick` |
+| `minTotalScore` | `min_total_score` |
+| `slopeLookback`, `slopeAtrLen` | `slope_lookback`, `slope_atr_len` |
+
+Important Pine-parity details now mirrored in Python:
+
+- Trend does not require `ema50 > ema200`; it uses `close > emaSlow`, `emaFast > emaMid`, and `adx >= adxMin`.
+- DI direction is kept for debug output but is not an entry requirement.
+- RSI bounce uses stateful pullback tracking instead of a one-bar threshold check.
+- Pullback checks both EMA20 and EMA50 proximity.
+- ATR overheating uses `atr / sma(atr, atrMaLen) <= atrMaxRatio`.
+- Entry scores use the Pine weighted score formula.
+- A_OFF disables the EMA200 slope filter; B to E only change slope-filter mode/threshold.
+
+## Debug Columns In `signals.csv`
+
+The experiment output `reports/*_signals.csv` includes condition-level columns for TradingView comparison:
+
+- Trend: `majorTrendLong`, `majorTrendShort`, `emaStackLong`, `emaStackShort`, `adxOk`
+- RSI: `rsiPulledBackLong`, `rsiPulledBackShort`, `rsiBounceLong`, `rsiBounceShort`
+- Pullback: `nearFast`, `nearMid`, `pullbackLong`, `pullbackShort`
+- Filters: `volumeOk`, `atrOk`
+- Risk/reward: `rrOkLong`, `rrOkShort`, `longRisk`, `shortRisk`, `longRr`, `shortRr`
+- Slope: `ema200SlopeRaw`, `ema200SlopePct`, `ema200SlopeAtr`, `ema200SlopeLongOk`, `ema200SlopeShortOk`
+- Scores: `trendScoreLong`, `trendScoreShort`, `momentumScoreLong`, `momentumScoreShort`, `volumeScore`, `volatilityScore`, `riskRewardScoreLong`, `riskRewardScoreShort`, `totalScoreLong`, `totalScoreShort`
+- Signals: `longSignal`, `shortSignal`
+
+When Python and TradingView entry dates differ, compare these columns on the surrounding bars first. The first column that differs usually points to the remaining parity gap.
+
+## A_OFF 12-Trade Check
+
+Recommended sequence:
+
+1. Place local OHLCV data at `data/raw/7203_daily.csv`.
+2. Run `python -m iris_lab.experiment --config configs/trend_pullback_7203_daily.yaml`.
+3. Export TradingView A_OFF trade history to `data/raw/tradingview_7203_A_OFF_trades.csv`.
+4. Run `python -m iris_lab.compare_trades --config configs/compare_7203_trades.yaml`.
+5. If entry dates differ, inspect `reports/trend_pullback_7203_daily_A_OFF_signals.csv`.
+6. If entries match but exits differ, inspect same-bar SL/TP priority, slippage, commission, and share sizing.
 
 ## Common Causes Of TradingView Drift
 
