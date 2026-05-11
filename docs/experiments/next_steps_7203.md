@@ -21,12 +21,20 @@ data/raw/tradingview_7203_A_OFF_signals.csv
 ## Run Order
 
 ```powershell
+python -m pip install -e ".[data]"
+python scripts/download_ohlcv.py --symbol 7203.T --start-date 1984-01-04 --end-date 2026-05-08 --output-path data/raw/7203_daily.csv --source yfinance
 python -m iris_lab.experiment --config configs/trend_pullback_7203_daily.yaml
 python -m iris_lab.compare_signals --config configs/compare_7203_signals.yaml
 python -m iris_lab.compare_trades --config configs/compare_7203_trades.yaml
 ```
 
 `compare_signals` is useful before `compare_trades` when entry dates differ. It tells you which indicator or condition column first diverged.
+
+## Local Data Smoke Test Note
+
+On 2026-05-12, `scripts/download_ohlcv.py` with `yfinance` and ticker `7203.T` returned 6,746 rows from 1999-05-06 to 2026-05-08. This is later than the TradingView reference start date of 1984-01-04, so the first real comparison should treat data coverage as a major drift source.
+
+The downloaded file uses `auto_adjust=False` and saves OHLC `Close`, not `Adj Close`. It remains possible that Yahoo Finance and TradingView use different adjustment or exchange data conventions.
 
 ## First Things To Compare
 

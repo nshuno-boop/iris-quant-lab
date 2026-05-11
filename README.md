@@ -69,6 +69,29 @@ python -m iris_lab.experiment --config configs/trend_pullback_7203_daily.yaml
 
 Generated experiment outputs are written under `reports/` and are ignored by Git.
 
+## Download 7203 Daily Data
+
+For a local smoke test, install the optional data dependency and download Yahoo Finance data through `yfinance`:
+
+```powershell
+python -m pip install -e ".[data]"
+python scripts/download_ohlcv.py --symbol 7203.T --start-date 1984-01-04 --end-date 2026-05-08 --output-path data/raw/7203_daily.csv --source yfinance
+```
+
+The downloader saves:
+
+```text
+data/raw/7203_daily.csv
+```
+
+Format:
+
+```csv
+date,open,high,low,close,volume
+```
+
+The current script uses `auto_adjust=False` for yfinance and saves OHLC `Close`, not `Adj Close`. Yahoo Finance data can still differ from TradingView due to exchange data source, corporate-action handling, available history, and adjustment conventions. Raw CSV files under `data/raw/` are local-only and ignored by Git.
+
 ## TradingView Trade Diff
 
 This should be used before broad A to E comparison. First match the A_OFF 12 trades one by one.
