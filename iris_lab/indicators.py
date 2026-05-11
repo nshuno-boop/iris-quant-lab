@@ -9,22 +9,58 @@ def ema(series: pd.Series, length: int) -> pd.Series:
     return series.astype(float).ewm(span=length, adjust=False, min_periods=length).mean()
 
 
-def rma(series: pd.Series, length: int) -> pd.Series:
-    """Wilder's moving average, used by RSI, ATR, and ADX."""
+def pine_rma(series: pd.Series, length: int) -> pd.Series:
+    """Pine-like `ta.rma` with an SMA seed followed by Wilder smoothing.
+
+    TradingView seeds `ta.rma` with an SMA once enough non-na source values are
+    available, then applies `prev + alpha * (source - prev)`. This narrows the
+    gap versus a raw pandas `ewm`, although exported TradingView indicator
+    values should still be used as the final parity check.
+    """
     _validate_length(length, "RMA")
-    return series.astype(float).ewm(alpha=1 / length, adjust=False, min_periods=length).mean()
+    values = series.astype(float)
+    sma_seed = values.rolling(length, min_periods=length).mean()
+    output = pd.Series(float("nan"), index=values.index, dtype="float64")
+    previous: float | None = None
+
+    for index, value in values.items():
+        if previous is None:
+            seed = sma_seed.loc[index]
+            if pd.notna(seed):
+                previous = float(seed)
+                output.loc[index] = previous
+            continue
+        if pd.isna(value):
+            output.loc[index] = previous
+            continue
+        previous = (previous * (length - 1) + float(value)) / length
+        output.loc[index] = previous
+    return output
 
 
-def rsi(close: pd.Series, length: int = 14) -> pd.Series:
+def rma(series: pd.Series, length: int) -> pd.Series:
+    """Backward-compatible alias for Pine-style RMA."""
+    return pine_rma(series, length)
+
+
+def pine_rsi(close: pd.Series, length: int = 14) -> pd.Series:
+    """Pine-like `ta.rsi` built from `pine_rma` gain/loss averages."""
     _validate_length(length, "RSI")
     delta = close.astype(float).diff()
     gain = delta.clip(lower=0)
     loss = -delta.clip(upper=0)
-    avg_gain = rma(gain, length)
-    avg_loss = rma(loss, length)
+    avg_gain = pine_rma(gain, length)
+    avg_loss = pine_rma(loss, length)
     rs = avg_gain / avg_loss.replace(0, pd.NA)
     out = 100 - (100 / (1 + rs))
-    return out.fillna(100).where(avg_loss != 0, 100)
+    out = out.where(avg_gain != 0, 0)
+    out = out.where(avg_loss != 0, 100)
+    return out
+
+
+def rsi(close: pd.Series, length: int = 14) -> pd.Series:
+    """Backward-compatible alias for Pine-style RSI."""
+    return pine_rsi(close, length)
 
 
 def true_range(high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series:
@@ -43,23 +79,29 @@ def true_range(high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series:
     return ranges.max(axis=1)
 
 
-def atr(high: pd.Series, low: pd.Series, close: pd.Series, length: int = 14) -> pd.Series:
+def pine_atr(high: pd.Series, low: pd.Series, close: pd.Series, length: int = 14) -> pd.Series:
+    """Pine-like `ta.atr`, i.e. true range smoothed with `pine_rma`."""
     _validate_length(length, "ATR")
-    return rma(true_range(high, low, close), length)
+    return pine_rma(true_range(high, low, close), length)
 
 
-def adx(
+def atr(high: pd.Series, low: pd.Series, close: pd.Series, length: int = 14) -> pd.Series:
+    """Backward-compatible alias for Pine-style ATR."""
+    return pine_atr(high, low, close, length)
+
+
+def pine_dmi(
     high: pd.Series,
     low: pd.Series,
     close: pd.Series,
     length: int = 14,
     smoothing: int | None = None,
 ) -> pd.DataFrame:
-    """Return ADX, +DI, and -DI using Wilder smoothing.
+    """Pine-like `ta.dmi(diLen, adxSmoothing)`.
 
     Pine's `ta.dmi(diLen, adxSmoothing)` separates the DI length from the ADX
-    smoothing length. When smoothing is omitted, use the DI length for backward
-    compatibility.
+    smoothing length. Values should be compared with TradingView exports before
+    assuming perfect parity because platform warm-up behavior can still differ.
     """
     _validate_length(length, "ADX")
     smoothing = length if smoothing is None else smoothing
@@ -73,11 +115,11 @@ def adx(
     plus_dm = up_move.where((up_move > down_move) & (up_move > 0), 0.0)
     minus_dm = down_move.where((down_move > up_move) & (down_move > 0), 0.0)
 
-    atr_values = atr(high, low, close, length)
-    plus_di = 100 * rma(plus_dm, length) / atr_values.replace(0, pd.NA)
-    minus_di = 100 * rma(minus_dm, length) / atr_values.replace(0, pd.NA)
+    atr_values = pine_atr(high, low, close, length)
+    plus_di = 100 * pine_rma(plus_dm, length) / atr_values.replace(0, pd.NA)
+    minus_di = 100 * pine_rma(minus_dm, length) / atr_values.replace(0, pd.NA)
     dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, pd.NA)
-    adx_values = rma(dx, smoothing)
+    adx_values = pine_rma(dx, smoothing)
 
     return pd.DataFrame(
         {
@@ -87,6 +129,17 @@ def adx(
         },
         index=close.index,
     )
+
+
+def adx(
+    high: pd.Series,
+    low: pd.Series,
+    close: pd.Series,
+    length: int = 14,
+    smoothing: int | None = None,
+) -> pd.DataFrame:
+    """Backward-compatible alias for Pine-style DMI/ADX."""
+    return pine_dmi(high, low, close, length, smoothing)
 
 
 def volume_ma(volume: pd.Series, length: int = 20) -> pd.Series:

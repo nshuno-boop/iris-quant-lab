@@ -15,14 +15,18 @@ Place these files locally. They are intentionally ignored by Git.
 ```text
 data/raw/7203_daily.csv
 data/raw/tradingview_7203_A_OFF_trades.csv
+data/raw/tradingview_7203_A_OFF_signals.csv
 ```
 
 ## Run Order
 
 ```powershell
 python -m iris_lab.experiment --config configs/trend_pullback_7203_daily.yaml
+python -m iris_lab.compare_signals --config configs/compare_7203_signals.yaml
 python -m iris_lab.compare_trades --config configs/compare_7203_trades.yaml
 ```
+
+`compare_signals` is useful before `compare_trades` when entry dates differ. It tells you which indicator or condition column first diverged.
 
 ## First Things To Compare
 
@@ -44,6 +48,24 @@ If entry dates differ, compare these debug columns around the first mismatch:
 - `atrOk`
 - `rrOkLong`
 - `totalScoreLong`
+
+Or run:
+
+```powershell
+python -m iris_lab.compare_signals --config configs/compare_7203_signals.yaml
+```
+
+Recommended order when reading `reports/signal_diff_7203.md`:
+
+1. `close` / OHLCV
+2. `ema20` / `ema50` / `ema200`
+3. `rsi` / `atr` / `adx`
+4. `majorTrendLong` / `emaStackLong` / `adxOk`
+5. `rsiPulledBackLong` / `rsiBounceLong`
+6. `nearFast` / `nearMid` / `pullbackLong`
+7. `volumeOk` / `atrOk` / `rrOkLong`
+8. `totalScoreLong`
+9. `longSignal`
 
 If entry dates match but exits differ, check:
 

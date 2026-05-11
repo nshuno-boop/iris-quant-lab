@@ -112,6 +112,51 @@ The comparison checks:
 
 TradingView column names can differ between Japanese and English UI. Adjust `tradingview.column_map` in `configs/compare_7203_trades.yaml` to match the exported CSV.
 
+## TradingView Signals Diff
+
+Use this when TradingView debug values can be exported from the Pine strategy or a companion indicator. It compares TradingView debug columns with Python `signals.csv` by normalized date.
+
+TradingView debug CSV:
+
+```text
+data/raw/tradingview_7203_A_OFF_signals.csv
+```
+
+Python signals CSV:
+
+```text
+reports/trend_pullback_7203_daily_A_OFF_signals.csv
+```
+
+Run:
+
+```powershell
+python -m iris_lab.compare_signals --config configs/compare_7203_signals.yaml
+```
+
+Outputs:
+
+```text
+reports/signal_diff_7203.md
+reports/signal_diff_7203.csv
+```
+
+The report includes input files, compared columns, tolerances, per-column mismatch counts, the first mismatching date/column, samples, warnings, and suggested next checks.
+
+Recommended review order:
+
+1. close / OHLCV
+2. ema20 / ema50 / ema200
+3. rsi / atr / adx
+4. majorTrendLong / emaStackLong / adxOk
+5. rsiPulledBackLong / rsiBounceLong
+6. nearFast / nearMid / pullbackLong
+7. volumeOk / atrOk / rrOkLong
+8. totalScoreLong
+9. longSignal
+
+Boolean values are normalized across common representations such as `true`, `TRUE`, `1`, `false`, `0`, `真`, and `偽`. Missing columns produce warnings rather than hard failures.
+
 ## Data Format
 
 The OHLCV CSV should contain at least:
@@ -140,6 +185,17 @@ Currently saved:
 - hardcoded E_ATR_030
 
 Generic canonical strategy/indicator files should be added later after TradingView compile checks.
+
+## Indicator Parity Notes
+
+Indicator functions expose Pine-oriented names:
+
+- `pine_rma`
+- `pine_rsi`
+- `pine_atr`
+- `pine_dmi`
+
+`pine_rma` uses an SMA seed followed by Wilder smoothing to better match TradingView `ta.rma`. `pine_rsi`, `pine_atr`, and `pine_dmi` build on that behavior. This is closer than a raw pandas `ewm`, but exact TradingView parity still needs exported debug values from TradingView because warm-up behavior and platform data can differ.
 
 ## Pine / Python Logic Parity
 
